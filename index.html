@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pep Thambi World Cup 🏆 2K26 – Elite</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f4f6fb;color:#111}
+header{background:#3b0a57;color:#fff;text-align:center;padding:18px;font-size:26px;font-weight:900}
+
+.tabs{display:flex;gap:8px;padding:10px;background:#fff;overflow-x:auto;position:sticky;top:0}
+.tab{padding:10px 16px;border-radius:20px;background:#eee;font-weight:600;cursor:pointer}
+.tab.active{background:#3b0a57;color:#fff}
+
+.container{padding:12px}
+.section{display:none}
+.section.active{display:block}
+
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;
+box-shadow:0 6px 16px rgba(0,0,0,.08);display:flex;justify-content:space-between}
+
+.status-completed{color:#0a7a3c;font-weight:800}
+.status-live{color:#d00000;font-weight:800}
+
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;
+overflow:hidden;margin-bottom:18px;box-shadow:0 6px 16px rgba(0,0,0,.08)}
+
+th,td{padding:10px;text-align:center;font-size:14px}
+th{background:#f3e9f9}
+tr:not(:last-child) td{border-bottom:1px solid #eee}
+
+.result-card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;
+box-shadow:0 4px 12px rgba(0,0,0,.08);text-align:center;font-weight:700}
+
+.admin-box{background:#fff;border-radius:14px;padding:14px;
+box-shadow:0 6px 16px rgba(0,0,0,.08)}
+
+input,select,button{padding:10px;border-radius:8px;border:1px solid #ccc;margin:4px}
+button{background:#3b0a57;color:#fff;font-weight:700;border:none;cursor:pointer}
+button.danger{background:#c62828}
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+
+<header>Pep Thambi World Cup 🏆 2K26 – Elite</header>
+
+<div class="tabs">
+  <div class="tab active" data-tab="matches">Matches</div>
+  <div class="tab" data-tab="table">Points Table</div>
+  <div class="tab" data-tab="results">Results</div>
+  <div class="tab" data-tab="playoffs">Playoffs</div>
+  <div class="tab" data-tab="admin">Admin</div>
+</div>
+
+<div class="container">
+
+<div id="matches" class="section active"></div>
+
+<div id="table" class="section">
+<h3>Group A</h3>
+<table>
+<thead>
+<tr><th>Pos</th><th>Team</th><th>M</th><th>W</th><th>D</th><th>L</th><th>GS</th><th>GD</th><th>Pts</th><th>Q</th></tr>
+</thead>
+<tbody id="tableA"></tbody>
+</table>
+
+<h3>Group B</h3>
+<table>
+<thead>
+<tr><th>Pos</th><th>Team</th><th>M</th><th>W</th><th>D</th><th>L</th><th>GS</th><th>GD</th><th>Pts</th><th>Q</th></tr>
+</thead>
+<tbody id="tableB"></tbody>
+</table>
+</div>
+
+<div id="results" class="section"></div>
+<div id="playoffs" class="section"></div>
+
+<div id="admin" class="section">
+<div class="admin-box">
+<input type="password" id="pass" placeholder="Admin Password">
+<button onclick="login()">Login</button>
+<div id="panel" class="hidden">
+<hr>
+<select id="matchSelect"></select><br>
+<input type="number" id="ga" placeholder="Team A Goals">
+<input type="number" id="gb" placeholder="Team B Goals"><br>
+<button onclick="setLive()">Start</button>
+<button onclick="submitScore()">Submit Score</button>
+<hr>
+<button class="danger" onclick="resetAll()">RESET TOURNAMENT</button>
+</div>
+</div>
+</div>
+
+</div>
+
+<script>
+const ADMIN_PASS="pep123";
+
+const groupA=["🇬🇧 England","🇦🇷 Argentina","🇫🇷 France","🇪🇸 Spain"];
+const groupB=["🇮🇳 India","🇧🇷 Brazil","🇵🇹 Portugal","🇮🇹 Italy"];
+
+let table={},matches=[],playoffs=[];
+
+function init(){
+ [...groupA,...groupB].forEach(t=>table[t]={M:0,W:0,D:0,L:0,GS:0,GD:0,Pts:0});
+ genMatches(); renderAll();
+}
+
+function genMatches(){
+ matches=[];
+ const gen=g=>{
+  for(let i=0;i<g.length;i++)
+   for(let j=i+1;j<g.length;j++)
+    matches.push({a:g[i],b:g[j],score:"",status:"Upcoming"});
+ };
+ gen(groupA); gen(groupB);
+}
+
+document.querySelectorAll(".tab").forEach(t=>{
+ t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+  t.classList.add("active");
+  document.getElementById(t.dataset.tab).classList.add("active");
+ };
+});
+
+function renderAll(){
+ renderMatches(); renderTables(); renderResults(); renderPlayoffs(); renderAdmin();
+}
+
+function renderMatches(){
+ const box=document.getElementById("matches"); box.innerHTML="";
+ matches.forEach(m=>{
+  let cls=m.status==="Completed"?"status-completed":m.status==="Live"?"status-live":"";
+  box.innerHTML+=`
+  <div class="card">
+    <div>${m.a}<br>${m.b}</div>
+    <div>
+      <span class="${cls}">${m.status}</span><br>${m.score}
+    </div>
+  </div>`;
+ });
+}
+
+function sortGroup(g){
+ return [...g].sort((a,b)=>
+  table[b].Pts-table[a].Pts ||
+  table[b].GD-table[a].GD ||
+  table[b].GS-table[a].GS
+ );
+}
+
+function renderTables(){
+ const draw=(g,id)=>{
+  const body=document.getElementById(id); body.innerHTML="";
+  const s=sortGroup(g);
+  s.forEach((t,i)=>{
+   const d=table[t];
+   body.innerHTML+=`
+   <tr>
+    <td>${i+1}</td><td>${t}</td>
+    <td>${d.M}</td><td>${d.W}</td><td>${d.D}</td><td>${d.L}</td>
+    <td>${d.GS}</td><td>${d.GD}</td><td>${d.Pts}</td>
+    <td>${i<2?"Q":""}</td>
+   </tr>`;
+  });
+ };
+ draw(groupA,"tableA"); draw(groupB,"tableB");
+}
+
+function renderResults(){
+ const box=document.getElementById("results"); box.innerHTML="";
+ matches.filter(m=>m.status==="Completed").forEach(m=>{
+  box.innerHTML+=`<div class="result-card">${m.a} ${m.score} ${m.b}</div>`;
+ });
+}
+
+function renderPlayoffs(){
+ const box=document.getElementById("playoffs"); box.innerHTML="";
+ playoffs.forEach(p=>{
+  box.innerHTML+=`<div class="result-card">${p.stage}<br>${p.a} ${p.score} ${p.b}</div>`;
+ });
+}
+
+function renderAdmin(){
+ const s=document.getElementById("matchSelect"); s.innerHTML="";
+ matches.forEach((m,i)=>s.innerHTML+=`<option value="${i}">${m.a} vs ${m.b}</option>`);
+}
+
+function login(){ if(pass.value===ADMIN_PASS) panel.classList.remove("hidden"); }
+
+function setLive(){ matches[matchSelect.value].status="Live"; renderMatches(); }
+
+function submitScore(){
+ const m=matches[matchSelect.value];
+ const a=+ga.value,b=+gb.value;
+ if(isNaN(a)||isNaN(b))return;
+ m.score=`${a}-${b}`; m.status="Completed";
+ update(m.a,m.b,a,b); renderAll(); checkPlayoffs();
+}
+
+function update(A,B,a,b){
+ const ta=table[A],tb=table[B];
+ ta.M++;tb.M++; ta.GS+=a;tb.GS+=b; ta.GD+=a-b;tb.GD+=b-a;
+ if(a>b){ta.W++;tb.L++;ta.Pts+=3}
+ else if(b>a){tb.W++;ta.L++;tb.Pts+=3}
+ else{ta.D++;tb.D++;ta.Pts++}
+}
+
+function checkPlayoffs(){
+ if(playoffs.length) return;
+ if(matches.every(m=>m.status==="Completed")){
+  const A=sortGroup(groupA),B=sortGroup(groupB);
+  playoffs.push({stage:"Semi Final",a:A[0],b:B[1],score:"Upcoming"});
+  playoffs.push({stage:"Semi Final",a:B[0],b:A[1],score:"Upcoming"});
+ }
+}
+
+function resetAll(){
+ table={}; matches=[]; playoffs=[]; init();
+}
+
+init();
+</script>
+
+</body>
+</html>
